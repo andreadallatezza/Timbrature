@@ -19,7 +19,7 @@ main{max-width:520px;margin:0 auto;padding:14px 14px 40px}
 h1{font-size:22px;margin:4px 0 2px;color:var(--navy)}.sub{color:var(--mute);font-size:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
 .hero{text-align:center}.nav{display:flex;align-items:center;justify-content:space-between}
-.nav button{width:40px;height:40px;font-size:18px}.nav b{font-size:16px;color:var(--navy)}
+#prev,#next{width:40px;height:40px;font-size:18px;padding:0}#today{padding:8px 14px;white-space:nowrap;flex:none}#date{flex:1;min-width:0;margin-right:8px;padding:8px}.nav b{font-size:16px;color:var(--navy)}
 .big{font-size:44px;font-weight:700;margin:2px 0}.kpis{display:flex;justify-content:space-around;font-size:12px;color:var(--mute)}
 .kpis b{display:block;font-size:17px;color:var(--ink)}
 .pos{color:var(--pos)}.neg{color:var(--neg)}
@@ -46,6 +46,8 @@ textarea{width:100%;min-height:60px;padding:8px}.msg{font-size:12px;color:var(--
  <div class="nav"><button id="prev" aria-label="Mese precedente">‹</button><b id="mLabel"></b><button id="next" aria-label="Mese successivo">›</button></div>
  <div class="sub">Saldo del mese</div><div class="big" id="mSaldo">–</div>
  <div class="kpis"><div><b id="mWork">–</b>lavorate</div><div><b id="mDue">–</b>dovute</div><div><b id="mDays">–</b>giorni</div></div>
+ <div class="btns" style="justify-content:center;margin-top:12px"><button id="impPdf" class="pri">Importa timbrature (PDF)</button></div>
+ <div class="msg" id="impMsg"></div>
 </section>
 
 <section class="card">
@@ -66,8 +68,8 @@ textarea{width:100%;min-height:60px;padding:8px}.msg{font-size:12px;color:var(--
  <div class="msg">Se il pranzo non è timbrato, la pausa minima si scala solo se la presenza supera questa durata.</div>
  <label for="sExtra" class="msg">Festivi extra (gg/mm, uno per riga: patrono, chiusure)</label><textarea id="sExtra" placeholder="07/12"></textarea>
  <div class="msg">Festivi nazionali e Pasquetta sono automatici. Weekend e festivi: dovuto 0, le ore fatte contano tutte in positivo.</div>
- <div class="btns"><button id="exp" class="pri">Esporta backup</button><button id="impBtn">Importa file</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
- <textarea id="io" placeholder="Oppure incolla qui il backup e tocca «Importa testo»" style="margin-top:8px"></textarea>
+ <div class="btns"><button id="exp" class="pri">Esporta backup</button><button id="impBtn">Importa file</button><input type="file" id="impFile" accept=".pdf,.json,.txt,application/pdf,application/json,text/plain" hidden></div>
+ <textarea id="io" placeholder="Oppure incolla qui il backup o il testo del report e tocca «Importa testo»" style="margin-top:8px"></textarea>
  <div class="btns"><button id="impTxt">Importa testo</button></div>
  <div class="msg" id="ioMsg">Esporta ogni tanto e salva il file su Drive dal menu Condividi del telefono: il browser può cancellare i dati locali.</div>
 </details>
@@ -94,6 +96,23 @@ function month(y,m,days,S,todayKey){const hol=holidays(y,S.extra),n=new Date(y,m
   if(c.saldo!=null){saldo+=c.saldo;due+=c.target;if(c.worked!=null){work+=c.worked;cnt++;any=true}}
   rows.push({k,d,c,r:days[k]})}
  return{saldo,due,work,cnt,any,rows}}
+const MN=["GENNAIO","FEBBRAIO","MARZO","APRILE","MAGGIO","GIUGNO","LUGLIO","AGOSTO","SETTEMBRE","OTTOBRE","NOVEMBRE","DICEMBRE"];
+function mapStamps(a){const n=a.length,o={},f=m=>p2(Math.floor(m/60))+":"+p2(m%60);
+ if(n===1)o.e=f(a[0].m);
+ else if(n===2){o.e=f(a[0].m);if(a[1].t==="U")o.u=f(a[1].m)}
+ else if(n===3){o.e=f(a[0].m);o.l=f(a[1].m);o.r=f(a[2].m)}
+ else{o.e=f(a[0].m);if(a[n-1].t==="U")o.u=f(a[n-1].m);let best=-1,bi=1;for(let i=1;i+1<n-(a[n-1].t==="U"?1:0);i+=2){const g=a[i+1].m-a[i].m;if(g>best){best=g;bi=i}}o.l=f(a[bi].m);o.r=f(a[bi+1].m)}
+ return o}
+function parseReport(txt){const h=/TIMBRATURE\s+([A-Za-zÀ-ü]+)\s+(\d{4})/i.exec(txt);let y=null,m=null;
+ if(h){m=MN.indexOf(h[1].toUpperCase());if(m<0)m=null;else y=+h[2]}
+ const re=/(?:^|\s)(\d{2})\s+(Lun|Mar|Mer|Gio|Ven|Sab|Dom)\b/gi,pos=[];let x;
+ while((x=re.exec(txt)))pos.push({d:+x[1],s:x.index,i:x.index+x[0].length});
+ const days={},warn=[];
+ pos.forEach((p,n)=>{const seg=txt.slice(p.i,n+1<pos.length?pos[n+1].s:txt.length),sre=/(\d{1,2})[:.](\d{2})\s*\*?\s*([EU])\b/g,a=[];let q;
+  while((q=sre.exec(seg)))a.push({t:q[3],m:+q[1]*60+ +q[2]});
+  if(!a.length)return;days[p.d]=mapStamps(a);
+  if(a.some((v,i)=>v.t!==(i%2?"U":"E")))warn.push(p.d)});
+ return{y,m,days,warn}}
 //ENDCORE
 const $=id=>document.getElementById(id);
 const SK="timbrature.v1";
@@ -153,7 +172,7 @@ function render(){
 // backup
 let dl=null;
 if(window.claude&&claude.use)claude.use("downloads").then(x=>{dl=x}).catch(()=>{});
-const msg=t=>{$("ioMsg").textContent=t};
+const msg=t=>{$("ioMsg").textContent=t};const say=t=>{$("impMsg").textContent=t;$("ioMsg").textContent=t};
 $("exp").onclick=async()=>{const data=JSON.stringify(st,null,1),name="timbrature-backup-"+todayKey()+".json";
  if(dl){try{await dl.save({filename:name,data});msg("Backup pronto.");return}catch(e){if(e&&e.code==="declined"){msg("Salvataggio annullato.");return}}}
  try{const f=new File([data],name,{type:"application/json"});
@@ -163,10 +182,22 @@ $("exp").onclick=async()=>{const data=JSON.stringify(st,null,1),name="timbrature
  catch(e){$("io").value=data;msg("Copia questo testo e salvalo in una nota o su Drive.")}};
 function imp(txt){try{const o=JSON.parse(txt);if(!o||typeof o.days!=="object")throw 0;let n=0;
  for(const k in o.days){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&typeof o.days[k]==="object"){st.days[k]=o.days[k];n++}}
- if(o.set&&typeof o.set==="object")st.set=o.set;save();render();msg("Importati "+n+" giorni.")}catch(e){msg("File non valido.")}}
-$("impBtn").onclick=()=>$("impFile").click();
-$("impFile").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(imp)};
-$("impTxt").onclick=()=>imp($("io").value);
+ if(o.set&&typeof o.set==="object")st.set=o.set;save();render();say("Importati "+n+" giorni dal backup.")}catch(e){say("File non valido.")}}
+function loadPdfjs(){return new Promise((res,rej)=>{if(window.pdfjsLib)return res(window.pdfjsLib);const t=document.createElement("script");t.src="pdf.min.js";t.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc="pdf.worker.min.js";res(pdfjsLib)};t.onerror=()=>rej(new Error("pdfjs"));document.head.appendChild(t)})}
+async function pdfText(f){const lib=await loadPdfjs(),doc=await lib.getDocument({data:await f.arrayBuffer()}).promise,out=[];
+ for(let p=1;p<=doc.numPages;p++){const tc=await(await doc.getPage(p)).getTextContent();out.push(tc.items.map(i=>i.str).join(" "))}return out.join("\n")}
+function impAny(txt){if(/^\s*\{/.test(txt))return imp(txt);
+ const r=parseReport(txt),ks=Object.keys(r.days);
+ if(!ks.length){say("Nessuna timbratura riconosciuta: serve il report mensile delle timbrature.");return}
+ const Y=r.y==null?vy:r.y,M=r.m==null?vm:r.m;
+ ks.forEach(d=>{const k=Y+"-"+p2(M+1)+"-"+p2(+d),o=st.days[k]||(st.days[k]={});["e","l","r","u"].forEach(f=>delete o[f]);Object.assign(o,r.days[d])});
+ vy=Y;vm=M;save();render();
+ say("Importati "+ks.length+" giorni di "+new Date(Y,M,1).toLocaleDateString("it-IT",{month:"long",year:"numeric"})+"."+(r.warn.length?" Da controllare: giorno "+r.warn.join(", ")+".":"")+(r.m==null?" Mese non indicato nel file: uso quello visualizzato.":""))}
+$("impBtn").onclick=()=>$("impFile").click();$("impPdf").onclick=()=>$("impFile").click();
+$("impFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+ try{if(/\.pdf$/i.test(f.name)||f.type==="application/pdf"){say("Leggo il PDF…");impAny(await pdfText(f))}else impAny(await f.text())}
+ catch(err){say("Non riesco a leggere il file. Apri il PDF, copia il testo e incollalo nella casella in «Impostazioni e backup».")}};
+$("impTxt").onclick=()=>impAny($("io").value);
 if("serviceWorker"in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 render();
