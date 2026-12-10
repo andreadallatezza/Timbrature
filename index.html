@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timbrature</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Timbrature">
+<style>
+:root{--bg:#f4f7fa;--card:#fff;--ink:#1f2a37;--mute:#6b7785;--acc:#2a9d8f;--navy:#1f3a5f;--pos:#1b7f4b;--neg:#c0392b;--line:#d5dce4;--warn:#ffe08a;--off:#e9ecef;--inp:#fff9e5;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111821;--card:#1a2431;--ink:#e6ebf1;--mute:#93a1b1;--acc:#46c2b3;--navy:#9cc2ee;--pos:#4cc785;--neg:#ff7a6b;--line:#2c3a4b;--warn:#6b5a1c;--off:#222e3c;--inp:#232f3e}}
+:root[data-theme="dark"]{--bg:#111821;--card:#1a2431;--ink:#e6ebf1;--mute:#93a1b1;--acc:#46c2b3;--navy:#9cc2ee;--pos:#4cc785;--neg:#ff7a6b;--line:#2c3a4b;--warn:#6b5a1c;--off:#222e3c;--inp:#232f3e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:520px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:22px;margin:4px 0 2px;color:var(--navy)}.sub{color:var(--mute);font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.hero{text-align:center}.nav{display:flex;align-items:center;justify-content:space-between}
+.nav button{width:40px;height:40px;font-size:18px}.nav b{font-size:16px;color:var(--navy)}
+.big{font-size:44px;font-weight:700;margin:2px 0}.kpis{display:flex;justify-content:space-around;font-size:12px;color:var(--mute)}
+.kpis b{display:block;font-size:17px;color:var(--ink)}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+button,input,select,textarea{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:10px;background:var(--card)}
+button{padding:8px 12px;cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.row{display:grid;grid-template-columns:1fr 110px 64px 40px;gap:8px;align-items:center;margin:8px 0}
+.row label{font-weight:600}.row input[type=time]{background:var(--inp);padding:9px;width:100%}
+.next label::after{content:" ← ora";color:var(--acc);font-size:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.two label{font-size:12px;color:var(--mute);display:block}.two select,.two input{width:100%;padding:9px;background:var(--inp)}
+.info{margin-top:10px;padding:10px;border-radius:10px;background:var(--bg);font-size:13px}
+.info b{font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:7px 4px;border-bottom:1px solid var(--line)}
+tr.sel td{background:var(--off)}tr.miss td{background:var(--warn)}tr{cursor:pointer}td:last-child{text-align:right;font-weight:600}
+h2{font-size:14px;margin:0 0 8px;color:var(--navy)}
+summary{font-weight:600;color:var(--navy);cursor:pointer}
+.set{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;margin:8px 0}
+textarea{width:100%;min-height:60px;padding:8px}.msg{font-size:12px;color:var(--mute);margin-top:6px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+</style></head><body><main>
+<h1>Timbrature</h1><div class="sub">Saldo ore rispetto all’orario giornaliero · dati salvati su questo telefono</div>
+
+<section class="card hero">
+ <div class="nav"><button id="prev" aria-label="Mese precedente">‹</button><b id="mLabel"></b><button id="next" aria-label="Mese successivo">›</button></div>
+ <div class="sub">Saldo del mese</div><div class="big" id="mSaldo">–</div>
+ <div class="kpis"><div><b id="mWork">–</b>lavorate</div><div><b id="mDue">–</b>dovute</div><div><b id="mDays">–</b>giorni</div></div>
+</section>
+
+<section class="card">
+ <div class="nav"><input type="date" id="date"><button id="today">Oggi</button></div>
+ <div id="rows"></div>
+ <div class="two"><div><label for="tipo">Tipo giornata</label><select id="tipo"><option value="">Lavoro</option><option>Ferie</option><option>Malattia</option><option>Assenza</option></select></div>
+ <div><label for="perm">Permesso (ore)</label><input type="time" id="perm"></div></div>
+ <div class="info" id="info"></div>
+</section>
+
+<section class="card"><h2>Giorni del mese</h2><table id="list"></table>
+ <div class="msg">Giallo = giorno feriale passato senza timbrature (non conteggiato). Tocca una riga per modificarla.</div></section>
+
+<details class="card"><summary>Impostazioni e backup</summary>
+ <div class="set"><label for="sDay">Orario giornaliero</label><input type="time" id="sDay"></div>
+ <div class="set"><label for="sLunch">Pausa pranzo minima</label><input type="time" id="sLunch"></div>
+ <div class="set"><label for="sThr">Pausa d’ufficio oltre</label><input type="time" id="sThr"></div>
+ <div class="msg">Se il pranzo non è timbrato, la pausa minima si scala solo se la presenza supera questa durata.</div>
+ <label for="sExtra" class="msg">Festivi extra (gg/mm, uno per riga: patrono, chiusure)</label><textarea id="sExtra" placeholder="07/12"></textarea>
+ <div class="msg">Festivi nazionali e Pasquetta sono automatici. Weekend e festivi: dovuto 0, le ore fatte contano tutte in positivo.</div>
+ <div class="btns"><button id="exp" class="pri">Esporta backup</button><button id="impBtn">Importa file</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+ <textarea id="io" placeholder="Oppure incolla qui il backup e tocca «Importa testo»" style="margin-top:8px"></textarea>
+ <div class="btns"><button id="impTxt">Importa testo</button></div>
+ <div class="msg" id="ioMsg">Esporta ogni tanto e salva il file su Drive dal menu Condividi del telefono: il browser può cancellare i dati locali.</div>
+</details>
+</main>
+<script>
+//CORE
+const p2=n=>String(n).padStart(2,"0");
+const toMin=s=>{if(!s)return null;const m=/^(\d{1,2}):(\d{2})/.exec(s);return m?+m[1]*60+ +m[2]:null};
+const fmt=n=>Math.floor(n/60)+":"+p2(n%60);
+const sg=n=>n===0?"0:00":(n<0?"−":"+")+fmt(Math.abs(n));
+const key=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1;return new Date(y,mo-1,da)}
+function holidays(y,extra){const s=new Set(["01-01","01-06","04-25","05-01","06-02","08-15","11-01","12-08","12-25","12-26"].map(x=>y+"-"+x));const e=easter(y);s.add(key(e));s.add(key(new Date(y,e.getMonth(),e.getDate()+1)));(extra||[]).forEach(x=>{const m=/^(\d{1,2})\/(\d{1,2})$/.exec(x.trim());if(m)s.add(y+"-"+p2(+m[2])+"-"+p2(+m[1]))});return s}
+function calc(k,r,S,hol,todayKey){r=r||{};const wd=new Date(k+"T12:00:00").getDay(),off=wd==0||wd==6||hol.has(k);
+ const target=(off||r.t)?0:Math.max(0,S.day-(toMin(r.p)||0));
+ const E=toMin(r.e),L=toMin(r.l),R=toMin(r.r),U=toMin(r.u),hasL=L!=null&&R!=null&&R>L,both=E!=null&&U!=null&&U>E;
+ const lunch=hasL?Math.max(R-L,S.lunch):(both?(U-E>S.thr?S.lunch:0):null);
+ let worked=null,saldo=null,exit=null;
+ if(both){worked=Math.max(0,U-E-lunch);saldo=worked-target}else if(target===0)saldo=0;
+ if(E!=null&&U==null&&target>0)exit=E+target+(hasL?Math.max(R-L,S.lunch):S.lunch);
+ return{target,worked,saldo,lunch,exit,off,missing:target>0&&saldo==null&&k<todayKey}}
+function month(y,m,days,S,todayKey){const hol=holidays(y,S.extra),n=new Date(y,m+1,0).getDate();let saldo=0,due=0,work=0,cnt=0,any=false;const rows=[];
+ for(let d=1;d<=n;d++){const k=y+"-"+p2(m+1)+"-"+p2(d),c=calc(k,days[k],S,hol,todayKey);
+  if(c.saldo!=null){saldo+=c.saldo;due+=c.target;if(c.worked!=null){work+=c.worked;cnt++;any=true}}
+  rows.push({k,d,c,r:days[k]})}
+ return{saldo,due,work,cnt,any,rows}}
+//ENDCORE
+const $=id=>document.getElementById(id);
+const SK="timbrature.v1";
+let mem=null;
+function load(){try{const s=localStorage.getItem(SK);if(s)return JSON.parse(s)}catch(e){}return mem||{days:{}}}
+let st=load();if(!st.days)st.days={};
+const DEF={day:462,lunch:30,thr:360,extra:[]};
+const S=()=>Object.assign({},DEF,st.set||{});
+function save(){mem=st;try{localStorage.setItem(SK,JSON.stringify(st))}catch(e){}}
+const now=new Date(),todayKey=()=>key(new Date());
+let sel=key(now),vy=now.getFullYear(),vm=now.getMonth();
+const FIELDS=[["e","Entrata"],["l","Uscita pranzo"],["r","Rientro pranzo"],["u","Uscita"]];
+const rowsEl=$("rows");
+FIELDS.forEach(([f,lab])=>{const d=document.createElement("div");d.className="row";d.id="row-"+f;
+ d.innerHTML='<label></label><input type="time" id="in-'+f+'"><button class="pri">Ora</button><button aria-label="Cancella">✕</button>';
+ d.querySelector("label").textContent=lab;d.querySelector("label").htmlFor="in-"+f;rowsEl.appendChild(d);
+ const inp=d.querySelector("input"),[b1,b2]=d.querySelectorAll("button");
+ inp.onchange=()=>setF(f,inp.value);
+ b1.onclick=()=>{const n=new Date();setF(f,p2(n.getHours())+":"+p2(n.getMinutes()))};
+ b2.onclick=()=>setF(f,"")});
+function setF(f,v){const r=st.days[sel]||(st.days[sel]={});if(v)r[f]=v;else delete r[f];prune();save();render()}
+function prune(){const r=st.days[sel];if(r&&!Object.keys(r).length)delete st.days[sel]}
+$("tipo").onchange=e=>setF("t",e.target.value);
+$("perm").onchange=e=>setF("p",e.target.value);
+$("date").onchange=e=>{if(e.target.value){sel=e.target.value;vy=+sel.slice(0,4);vm=+sel.slice(5,7)-1;render()}};
+$("today").onclick=()=>{sel=todayKey();vy=now.getFullYear();vm=now.getMonth();render()};
+$("prev").onclick=()=>{vm--;if(vm<0){vm=11;vy--}render()};
+$("next").onclick=()=>{vm++;if(vm>11){vm=0;vy++}render()};
+function setS(id,f,conv){$(id).onchange=e=>{st.set=Object.assign({},st.set||{});const v=conv(e.target.value);if(v!=null)st.set[f]=v;save();render()}}
+setS("sDay","day",toMin);setS("sLunch","lunch",toMin);setS("sThr","thr",toMin);
+setS("sExtra","extra",v=>v.split("\n").map(x=>x.trim()).filter(Boolean));
+const tm=m=>p2(Math.floor(m/60))+":"+p2(m%60);
+function paint(el,n){el.classList.toggle("pos",n>0);el.classList.toggle("neg",n<0)}
+function render(){
+ const s=S(),tk=todayKey(),mo=month(vy,vm,st.days,s,tk);
+ $("mLabel").textContent=new Date(vy,vm,1).toLocaleDateString("it-IT",{month:"long",year:"numeric"});
+ $("mSaldo").textContent=mo.any?sg(mo.saldo):"–";paint($("mSaldo"),mo.any?mo.saldo:0);
+ $("mWork").textContent=mo.any?fmt(mo.work):"–";$("mDue").textContent=mo.any?fmt(mo.due):"–";$("mDays").textContent=mo.any?mo.cnt:"–";
+ $("date").value=sel;const r=st.days[sel]||{},hol=holidays(+sel.slice(0,4),s.extra),c=calc(sel,r,s,hol,tk);
+ let nextF=null;for(const [f] of FIELDS){if(!r[f]){nextF=f;break}}
+ FIELDS.forEach(([f])=>{$("in-"+f).value=r[f]||"";$("row-"+f).classList.toggle("next",f===nextF&&sel===tk)});
+ $("tipo").value=r.t||"";$("perm").value=r.p||"";
+ const info=$("info");info.textContent="";
+ const line=(t,v,cls)=>{const d=document.createElement("div");d.append(t+" ");const b=document.createElement("b");b.textContent=v;if(cls)b.className=cls;d.appendChild(b);info.appendChild(d)};
+ line("Dovuto",c.off?"0:00 (weekend/festivo)":fmt(c.target));
+ if(c.lunch!=null)line("Pranzo conteggiato",fmt(c.lunch));
+ if(c.worked!=null){line("Lavorate",fmt(c.worked));line("Saldo del giorno",sg(c.saldo),c.saldo>0?"pos":c.saldo<0?"neg":"")}
+ if(c.exit!=null)line("Per chiudere a zero esci alle",tm(c.exit));
+ const T=$("list");T.textContent="";
+ mo.rows.forEach(({k,d,c,r})=>{const has=r&&Object.keys(r).length;if(!has&&!c.missing&&k!==sel)return;
+  const tr=document.createElement("tr");if(k===sel)tr.className="sel";else if(c.missing)tr.className="miss";
+  const dt=new Date(k+"T12:00:00"),cells=[dt.toLocaleDateString("it-IT",{weekday:"short"})+" "+d,
+   r&&r.t?r.t:(r&&r.e?r.e+" → "+(r.u||"…"):(c.missing?"manca":"")),c.worked!=null?sg(c.saldo):""];
+  cells.forEach((t,i)=>{const td=document.createElement("td");td.textContent=t;if(i==2&&c.saldo>0)td.className="pos";if(i==2&&c.saldo<0)td.className="neg";tr.appendChild(td)});
+  tr.onclick=()=>{sel=k;render();window.scrollTo(0,0)};T.appendChild(tr)});
+ $("sDay").value=tm(s.day);$("sLunch").value=tm(s.lunch);$("sThr").value=tm(s.thr);$("sExtra").value=(s.extra||[]).join("\n")}
+// backup
+let dl=null;
+if(window.claude&&claude.use)claude.use("downloads").then(x=>{dl=x}).catch(()=>{});
+const msg=t=>{$("ioMsg").textContent=t};
+$("exp").onclick=async()=>{const data=JSON.stringify(st,null,1),name="timbrature-backup-"+todayKey()+".json";
+ if(dl){try{await dl.save({filename:name,data});msg("Backup pronto.");return}catch(e){if(e&&e.code==="declined"){msg("Salvataggio annullato.");return}}}
+ try{const f=new File([data],name,{type:"application/json"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});msg("Backup condiviso: scegli «Salva su File» o Drive.");return}}
+ catch(e){if(e&&e.name==="AbortError"){msg("Condivisione annullata.");return}}
+ try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();a.remove();msg("Backup scaricato (cartella Download o app File).")}
+ catch(e){$("io").value=data;msg("Copia questo testo e salvalo in una nota o su Drive.")}};
+function imp(txt){try{const o=JSON.parse(txt);if(!o||typeof o.days!=="object")throw 0;let n=0;
+ for(const k in o.days){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&typeof o.days[k]==="object"){st.days[k]=o.days[k];n++}}
+ if(o.set&&typeof o.set==="object")st.set=o.set;save();render();msg("Importati "+n+" giorni.")}catch(e){msg("File non valido.")}}
+$("impBtn").onclick=()=>$("impFile").click();
+$("impFile").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(imp)};
+$("impTxt").onclick=()=>imp($("io").value);
+if("serviceWorker"in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+render();
+</script></body></html>
